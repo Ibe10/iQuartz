@@ -102,3 +102,28 @@ dialog::backdrop { background: rgb(15 30 28 / 0.5); }
 .skeleton { display: block; height: 0.9rem; border-radius: 4px; background: #e4eae8; animation: pulse 1.2s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 0 0 1.25rem; }
+.cards div { padding: 0.85rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.cards dt { color: var(--muted); font-size: 0.9rem; }
+.cards dd { margin: 0.2rem 0 0; font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.notice-ok { background: var(--ok-soft); color: var(--ok); }
+.notice-info { background: #e9edec; }
+h1 .badge { font-weight: 400; vertical-align: middle; }
+tfoot th, tfoot td { border-top: 1px solid var(--line); border-bottom: 0; }
+.total { font-size: 1.1rem; font-weight: 700; }
+
+.panel { max-width: 46rem; padding: 0.5rem 1.25rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.plain { margin: 0; padding: 0; border: 0; }
+.order-lines { margin: 0; padding: 0; list-style: none; }
+.order-line { display: grid; grid-template-columns: 1fr 9rem auto; gap: 0.9rem; align-items: start; border-bottom: 1px solid var(--line); }
+.order-lines + button { margin-top: 0.9rem; }
+.order-line-remove { margin-top: 2.35rem; }
+.order-line-info { margin: -0.4rem 0 0.9rem; font-size: 0.9rem; }
+@media (max-width: 560px) {
+  .order-line { grid-template-columns: 1fr auto; padding-bottom: 0.9rem; }
+  .order-line > :first-child { grid-column: 1 / -1; }
+  .order-line .field { margin-bottom: 0.3rem; }
+  .order-line-info { margin-bottom: 0; }
+}

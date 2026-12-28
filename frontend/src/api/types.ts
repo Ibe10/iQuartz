@@ -53,6 +53,42 @@ export interface Movement {
   created_at: string
 }
 
+/** Totals over all products, active or not. */
+export interface Summary {
+  total_products: number
+  active_products: number
+  total_stock_value: number
+  low_stock_count: number
+}
+
+export type OrderStatus = 'CREATED' | 'CANCELLED'
+
+export interface OrderSummary {
+  id: number
+  customer: string
+  status: OrderStatus
+  total: number
+  created_at: string
+  cancelled_at: string | null
+}
+
+export interface OrderItem {
+  sku: string
+  name: string
+  qty: number
+  unit_price: number
+}
+
+export interface Order extends OrderSummary {
+  items: OrderItem[]
+}
+
+/** Carries no prices: the server takes them from the products table. */
+export interface OrderInput {
+  customer: string
+  items: { sku: string; qty: number }[]
+}
+
 export interface FieldError {
   field: string
   message: string

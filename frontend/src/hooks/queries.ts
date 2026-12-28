@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client.ts'
-import type { ProductInput, ProductQuery, StockInput } from '../api/types.ts'
+import type { OrderInput, ProductInput, ProductQuery, StockInput } from '../api/types.ts'
 
 export function useProducts(query: ProductQuery) {
   return useQuery({
@@ -15,6 +15,22 @@ export function useMovements(productId: number) {
     queryKey: ['movements', productId],
     queryFn: ({ signal }) => api.listMovements(productId, signal),
   })
+}
+
+export function useSummary() {
+  return useQuery({ queryKey: ['summary'], queryFn: ({ signal }) => api.getSummary(signal) })
+}
+
+export function useOrders(page: number, limit: number) {
+  return useQuery({
+    queryKey: ['orders', page, limit],
+    queryFn: ({ signal }) => api.listOrders(page, limit, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useOrder(id: number) {
+  return useQuery({ queryKey: ['order', id], queryFn: ({ signal }) => api.getOrder(id, signal) })
 }
 
 /**
@@ -35,3 +51,7 @@ export const useDeleteProduct = () => useServerMutation((id: number) => api.dele
 
 export const useAdjustStock = (id: number) =>
   useServerMutation((input: StockInput) => api.adjustStock(id, input))
+
+export const useCreateOrder = () => useServerMutation((input: OrderInput) => api.createOrder(input))
+
+export const useCancelOrder = (id: number) => useServerMutation(() => api.cancelOrder(id))

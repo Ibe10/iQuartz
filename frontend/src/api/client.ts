@@ -3,11 +3,15 @@ import type {
   ApiErrorBody,
   FieldError,
   Movement,
+  Order,
+  OrderInput,
+  OrderSummary,
   Page,
   Product,
   ProductInput,
   ProductQuery,
   StockInput,
+  Summary,
 } from './types.ts'
 
 /** Every failed call rejects with this, including network failures (status 0). */
@@ -107,4 +111,11 @@ export const api = {
     request<Product>(`/products/${id}/stock`, { method: 'POST', body }),
   listMovements: (id: number, signal?: AbortSignal) =>
     request<{ data: Movement[] }>(`/products/${id}/movements`, { signal }),
+  getSummary: (signal?: AbortSignal) => request<Summary>('/summary', { signal }),
+
+  listOrders: (page: number, limit: number, signal?: AbortSignal) =>
+    request<Page<OrderSummary>>(`/orders?page=${page}&limit=${limit}`, { signal }),
+  getOrder: (id: number, signal?: AbortSignal) => request<Order>(`/orders/${id}`, { signal }),
+  createOrder: (body: OrderInput) => request<Order>('/orders', { method: 'POST', body }),
+  cancelOrder: (id: number) => request<Order>(`/orders/${id}/cancel`, { method: 'POST' }),
 }

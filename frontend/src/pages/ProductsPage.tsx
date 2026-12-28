@@ -7,6 +7,7 @@ import { MovementsModal } from '../components/MovementsModal.tsx'
 import { Pagination } from '../components/Pagination.tsx'
 import { ProductFormModal } from '../components/ProductFormModal.tsx'
 import { SkeletonRows } from '../components/SkeletonRows.tsx'
+import { SummaryCards } from '../components/SummaryCards.tsx'
 import { useDeleteProduct, useProducts } from '../hooks/queries.ts'
 import { useDebounce } from '../hooks/useDebounce.ts'
 import { formatDateTime, formatNumber, formatRupiah, timeAgo } from '../lib/format.ts'
@@ -49,6 +50,8 @@ export function ProductsPage() {
           New product
         </button>
       </div>
+
+      <SummaryCards />
 
       <div className="toolbar">
         <input
