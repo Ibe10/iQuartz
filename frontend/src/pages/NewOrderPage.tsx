@@ -5,6 +5,7 @@ import { ErrorNotice } from '../components/ErrorNotice.tsx'
 import { Field } from '../components/Field.tsx'
 import { OrderLineRow } from '../components/OrderLineRow.tsx'
 import { useCreateOrder } from '../hooks/queries.ts'
+import { newIdempotencyKey } from '../lib/idempotency.ts'
 import { explainOrderError, qtyField, skuField, validateOrder, type OrderLine } from '../lib/order.ts'
 import type { FormErrors } from '../lib/validation.ts'
 
@@ -19,19 +20,23 @@ export function NewOrderPage() {
   const create = useCreateOrder()
   const [customer, setCustomer] = useState('')
   const [lines, setLines] = useState<KeyedLine[]>([{ key: 0, sku: '', qty: '1' }])
+  // Submitting the unchanged form again is a retry and keeps the key; an edited
+  // form is a different order and gets a new one.
+  const [key, setKey] = useState(newIdempotencyKey)
   const [localErrors, setLocalErrors] = useState<FormErrors>({})
 
   const failure = create.error instanceof ApiError ? explainOrderError(create.error, lines) : null
   const errors: FormErrors = { ...failure?.fields, ...localErrors }
 
   // Messages describe what was submitted, so any edit clears them.
-  function clearErrors() {
+  function handleEdit() {
+    setKey(newIdempotencyKey())
     setLocalErrors({})
     create.reset()
   }
   function updateLines(next: KeyedLine[]) {
     setLines(next)
-    clearErrors()
+    handleEdit()
   }
 
   function submit(event: FormEvent) {
@@ -43,9 +48,10 @@ export function NewOrderPage() {
       setLocalErrors(result.errors)
       return
     }
-    create.mutate(result.value, {
-      onSuccess: (order) => navigate(`/orders/${order.id}`, { state: { justCreated: true } }),
-    })
+    create.mutate(
+      { input: result.value, key },
+      { onSuccess: (order) => navigate(`/orders/${order.id}`, { state: { justCreated: true } }) },
+    )
   }
 
   return (
@@ -64,7 +70,7 @@ export function NewOrderPage() {
             error={errors.customer}
             onChange={(event) => {
               setCustomer(event.target.value)
-              clearErrors()
+              handleEdit()
             }}
           />
           <h2>Items</h2>

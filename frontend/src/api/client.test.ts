@@ -28,6 +28,12 @@ describe('requests', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 0, code: 'UNREACHABLE' })
   })
+  it('sends the idempotency key with an order', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await api.createOrder({ customer: 'X', items: [] }, 'key-1')
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('Idempotency-Key')).toBe('key-1')
+  })
   it('handles 204 No Content', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
     await expect(api.deleteProduct(1)).resolves.toBeUndefined()

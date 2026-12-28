@@ -32,17 +32,27 @@ func newAPI(t *testing.T) *api {
 }
 
 type response struct {
-	status int
-	body   []byte
+	status   int
+	body     []byte
+	replayed bool
 }
 
 // call sends a request; body is raw JSON. Safe to use from other goroutines.
 func (a *api) call(method, path, body string) response {
 	a.t.Helper()
+	return a.callWithKey(method, path, body, "")
+}
+
+// callWithKey is call with an Idempotency-Key header, unless key is empty.
+func (a *api) callWithKey(method, path, body, key string) response {
+	a.t.Helper()
 	req, err := http.NewRequest(method, a.url+path, bytes.NewBufferString(body))
 	if err != nil {
 		a.t.Error(err)
 		return response{}
+	}
+	if key != "" {
+		req.Header.Set("Idempotency-Key", key)
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -54,7 +64,7 @@ func (a *api) call(method, path, body string) response {
 	if err != nil {
 		a.t.Error(err)
 	}
-	return response{status: res.StatusCode, body: raw}
+	return response{status: res.StatusCode, body: raw, replayed: res.Header.Get("Idempotency-Replayed") == "true"}
 }
 
 func decode[T any](t *testing.T, r response, wantStatus int) T {

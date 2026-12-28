@@ -49,8 +49,12 @@ describe('explainOrderError', () => {
     expect(fields).toEqual({ 'items[0].sku': 'Unknown SKU A' })
     expect(message).toContain('the order total is too large')
   })
-  it('passes other errors through', () => {
+  it('says that a retry is safe when the outcome is unknown', () => {
     const error = new ApiError(0, { code: 'UNREACHABLE', message: 'Cannot reach the server.' })
-    expect(explainOrderError(error, lines)).toEqual({ message: 'Cannot reach the server.', fields: {} })
+    expect(explainOrderError(error, lines).message).toMatch(/^Cannot reach the server\. .*not be created twice/)
+  })
+  it('passes other errors through', () => {
+    const error = new ApiError(422, { code: 'IDEMPOTENCY_KEY_REUSED', message: 'Key was used.' })
+    expect(explainOrderError(error, lines)).toEqual({ message: 'Key was used.', fields: {} })
   })
 })

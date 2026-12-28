@@ -65,17 +65,22 @@ export function parseError(status: number, text: string): ApiError {
 interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
+  idempotencyKey?: string
   signal?: AbortSignal
 }
 
-async function request<T>(path: string, { method = 'GET', body, signal }: Options = {}): Promise<T> {
+async function request<T>(path: string, { method = 'GET', body, idempotencyKey, signal }: Options = {}): Promise<T> {
+  const headers = new Headers()
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  if (idempotencyKey !== undefined) headers.set('Idempotency-Key', idempotencyKey)
+
   let status: number
   let text: string
   try {
     const response = await fetch(`/api${path}`, {
       method,
       signal,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
     status = response.status
@@ -116,6 +121,8 @@ export const api = {
   listOrders: (page: number, limit: number, signal?: AbortSignal) =>
     request<Page<OrderSummary>>(`/orders?page=${page}&limit=${limit}`, { signal }),
   getOrder: (id: number, signal?: AbortSignal) => request<Order>(`/orders/${id}`, { signal }),
-  createOrder: (body: OrderInput) => request<Order>('/orders', { method: 'POST', body }),
+  /** Sending the same key and body again returns the first order instead of a second one. */
+  createOrder: (body: OrderInput, idempotencyKey: string) =>
+    request<Order>('/orders', { method: 'POST', body, idempotencyKey }),
   cancelOrder: (id: number) => request<Order>(`/orders/${id}/cancel`, { method: 'POST' }),
 }

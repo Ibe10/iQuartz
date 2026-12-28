@@ -12,10 +12,18 @@ func (s *server) createOrder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	order, err := s.store.CreateOrder(r.Context(), in)
+	key, err := domain.ValidateIdempotencyKey(r.Header.Get("Idempotency-Key"))
 	if err != nil {
 		writeError(w, r, err)
 		return
+	}
+	order, replayed, err := s.store.CreateOrder(r.Context(), in, key)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if replayed {
+		w.Header().Set("Idempotency-Replayed", "true")
 	}
 	writeJSON(w, http.StatusCreated, order)
 }

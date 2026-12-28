@@ -40,6 +40,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		invalid      *domain.ValidationError
 		notFound     *domain.NotFoundError
 		conflict     *domain.ConflictError
+		keyReused    *domain.KeyReusedError
 		insufficient *domain.InsufficientStockError
 		status       int
 		body         errorBody
@@ -54,6 +55,9 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &conflict):
 		status = http.StatusConflict
 		body = errorBody{Code: conflict.Code, Message: conflict.Message}
+	case errors.As(err, &keyReused):
+		status = http.StatusUnprocessableEntity
+		body = errorBody{Code: "IDEMPOTENCY_KEY_REUSED", Message: keyReused.Error()}
 	case errors.As(err, &insufficient):
 		status = http.StatusConflict
 		body = errorBody{

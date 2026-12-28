@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"time"
 )
@@ -80,6 +82,23 @@ func (in *OrderInput) Validate() error {
 		errs.qty(field+".qty", item.Qty)
 	}
 	return errs.orNil()
+}
+
+// ValidateIdempotencyKey trims the key; an empty key means none was sent.
+func ValidateIdempotencyKey(key string) (string, error) {
+	var errs ValidationError
+	key = errs.text("Idempotency-Key", key, maxTextLen, false)
+	return key, errs.orNil()
+}
+
+// Hash identifies the content of a validated order, ignoring JSON formatting.
+func (in *OrderInput) Hash() ([]byte, error) {
+	canonical, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(canonical)
+	return sum[:], nil
 }
 
 // OrderableProduct is what pricing an order needs to know about a product.

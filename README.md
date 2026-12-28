@@ -46,6 +46,7 @@ What the backend tests prove:
 |---|---|
 | 50 simultaneous orders for a product with 10 in stock | exactly 10 succeed, stock is 0 |
 | 60 simultaneous orders listing the same two products in opposite order | all succeed, no deadlock |
+| 20 simultaneous requests with the same `Idempotency-Key` | one order, everyone gets that order |
 | 20 simultaneous cancellations of one order | stock is restored once, 19 get a 409 |
 | The second item of an order is short | no order, item or movement is written, no stock changes |
 | Successful order or adjustment | stock and movement are written together |
@@ -75,6 +76,9 @@ curl -X POST $API/orders/4/cancel
 curl -i -X POST $API/orders/4/cancel    # 409 ORDER_ALREADY_CANCELLED
 curl -i -X POST $API/orders -d '{"customer":"Toko Maju","items":[{"sku":"GLA-GLK-01","qty":2},{"sku":"TSU-PSO-250","qty":999}]}'   # 409, names the SKU
 curl -i -X POST $API/orders -d '{"customer":"","items":[{"sku":"NOPE","qty":0}]}'   # 400, all invalid fields at once
+
+# Retry safely: run this twice, you get the same order both times
+curl -i -X POST $API/orders -H 'Idempotency-Key: demo-1' -d '{"customer":"Toko Maju","items":[{"sku":"SBN-LFB-450","qty":1}]}'
 ```
 
 Every error has the same shape. `fields` comes with a 400; `sku` and `available` come with `INSUFFICIENT_STOCK`.
@@ -88,6 +92,7 @@ Every error has the same shape. `fields` comes with a 400; `sku` and `available`
 | 400 | `VALIDATION_ERROR` |
 | 404 | `NOT_FOUND` |
 | 409 | `INSUFFICIENT_STOCK`, `PRODUCT_HAS_HISTORY`, `SKU_TAKEN`, `SKU_IN_USE`, `ORDER_ALREADY_CANCELLED` |
+| 422 | `IDEMPOTENCY_KEY_REUSED` |
 
 **Additions to the given contract** (nothing in it was changed):
 
@@ -103,6 +108,7 @@ Every error has the same shape. `fields` comes with a 400; `sku` and `available`
 - **The guard is inside the `UPDATE`.** `… WHERE id = $1 AND stock + $2 BETWEEN 0 AND …` is evaluated on the latest committed row while its lock is held. `CHECK (stock >= 0)` is the last line of defence.
 - **Orders lock their products in id order** (`SELECT … ORDER BY id FOR UPDATE`) before writing anything. Orders that share products wait for each other instead of deadlocking. The `available` value in a 409 is read under the same lock, so it is exact.
 - **Cancelling is a conditional update** (`… WHERE status = 'CREATED'`). Only one of several simultaneous cancellations can match.
+- **Retried orders are not duplicated.** An optional `Idempotency-Key` header is stored on the order itself, in the same transaction and under a unique constraint. The same key and body return the first order in its current state, with `Idempotency-Replayed: true`; a different body gets a 422. A failed attempt does not use up its key. Keys do not expire.
 - **Deleting relies on foreign keys** rather than checking for history first, because such a check could be outdated when the delete runs.
 
 ### Data model
@@ -125,6 +131,7 @@ Every error has the same shape. `fields` comes with a 400; `sku` and `available`
 - `src/api/client.ts` is the only module that calls `fetch`, builds URLs and parses errors. It also turns a non-JSON reply from a proxy into a normal error, so an API outage always reaches the UI with a retry button.
 - The dev server **proxies** `/api` to the backend, so no CORS setup is needed.
 - The UI does not block an overdraw itself. Its stock number may be outdated, so it lets the server decide and shows the answer next to the field that caused it.
+- The order form sends an idempotency key. Submitting it again unchanged, for example after a lost connection, reuses the key; any edit creates a new one.
 - Every mutation refetches server data, also after a failure: a 409 means the screen was out of date.
 
 ## What I would improve

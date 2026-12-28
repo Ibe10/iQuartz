@@ -52,6 +52,7 @@ export const useDeleteProduct = () => useServerMutation((id: number) => api.dele
 export const useAdjustStock = (id: number) =>
   useServerMutation((input: StockInput) => api.adjustStock(id, input))
 
-export const useCreateOrder = () => useServerMutation((input: OrderInput) => api.createOrder(input))
+export const useCreateOrder = () =>
+  useServerMutation(({ input, key }: { input: OrderInput; key: string }) => api.createOrder(input, key))
 
 export const useCancelOrder = (id: number) => useServerMutation(() => api.cancelOrder(id))

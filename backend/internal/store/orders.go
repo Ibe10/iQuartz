@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -18,9 +19,18 @@ var errOrderNotFound = &domain.NotFoundError{Resource: "order"}
 // Product rows are locked in id order before anything is written. Two orders
 // that share products therefore wait for each other instead of deadlocking, no
 // matter in which order their items are listed.
-func (s *Store) CreateOrder(ctx context.Context, in domain.OrderInput) (domain.Order, error) {
-	var order domain.Order
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+//
+// With an idempotency key, a repeated request returns the order of the first one
+// and reports replayed = true. A failed attempt rolls its key back as well, so the
+// same key can be used to try again.
+func (s *Store) CreateOrder(ctx context.Context, in domain.OrderInput, key string) (order domain.Order, replayed bool, err error) {
+	var hash []byte
+	if key != "" {
+		if hash, err = in.Hash(); err != nil {
+			return order, false, err
+		}
+	}
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		skus := make([]string, len(in.Items))
 		for i, item := range in.Items {
 			skus[i] = item.SKU
@@ -29,15 +39,30 @@ func (s *Store) CreateOrder(ctx context.Context, in domain.OrderInput) (domain.O
 		if err != nil {
 			return err
 		}
+		// Look for an earlier attempt before pricing: a retry must succeed even if
+		// a product has been deactivated since. Identical requests lock the same
+		// rows above, so by now the earlier one has finished.
+		if order, replayed, err = findReplay(ctx, tx, key, hash); err != nil || replayed {
+			return err
+		}
 		total, err := in.Price(products)
 		if err != nil {
 			return err
 		}
 
 		var id int64
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO sales_orders (customer, total) VALUES ($1, $2) RETURNING id`,
-			in.Customer, total).Scan(&id); err != nil {
+		err = tx.QueryRow(ctx, `
+			INSERT INTO sales_orders (customer, total, idempotency_key, request_hash)
+			VALUES ($1, $2, nullif($3, ''), $4)
+			ON CONFLICT (idempotency_key) DO NOTHING
+			RETURNING id`, in.Customer, total, key, hash).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			// Another request with this key committed in the meantime. Only a
+			// different request gets here, see the comment above.
+			order, replayed, err = findReplay(ctx, tx, key, hash)
+			return err
+		}
+		if err != nil {
 			return err
 		}
 		for _, item := range in.Items {
@@ -57,7 +82,28 @@ func (s *Store) CreateOrder(ctx context.Context, in domain.OrderInput) (domain.O
 		order, err = getOrder(ctx, tx, id)
 		return err
 	})
-	return order, err
+	return order, replayed, err
+}
+
+// findReplay returns the order created earlier with this key, if there is one.
+func findReplay(ctx context.Context, tx pgx.Tx, key string, hash []byte) (domain.Order, bool, error) {
+	if key == "" {
+		return domain.Order{}, false, nil
+	}
+	var id int64
+	var storedHash []byte
+	err := tx.QueryRow(ctx,
+		`SELECT id, request_hash FROM sales_orders WHERE idempotency_key = $1`, key).Scan(&id, &storedHash)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return domain.Order{}, false, nil
+	case err != nil:
+		return domain.Order{}, false, err
+	case !bytes.Equal(storedHash, hash):
+		return domain.Order{}, false, &domain.KeyReusedError{}
+	}
+	order, err := getOrder(ctx, tx, id)
+	return order, err == nil, err
 }
 
 // CancelOrder marks the order cancelled and puts its stock back.

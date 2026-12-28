@@ -54,6 +54,13 @@ export function explainOrderError(error: ApiError, lines: OrderLine[]): { messag
       fields: index === -1 ? {} : { [qtyField(index)]: `Only ${available} available` },
     }
   }
+  if (error.status === 0 || error.status >= 500) {
+    // The request may have been processed before the connection broke.
+    return {
+      message: `${error.message} If you submit this form again unchanged, the order will not be created twice.`,
+      fields: {},
+    }
+  }
   if (error.fields.length === 0) return { message: error.message, fields: {} }
 
   const visible = new Set(['customer', ...lines.flatMap((_, index) => [skuField(index), qtyField(index)])])

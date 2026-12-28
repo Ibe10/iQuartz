@@ -55,6 +55,13 @@ type ConflictError struct {
 
 func (e *ConflictError) Error() string { return e.Message }
 
+// KeyReusedError means an idempotency key arrived again with a different request.
+type KeyReusedError struct{}
+
+func (*KeyReusedError) Error() string {
+	return "this Idempotency-Key was already used for a different order"
+}
+
 // InsufficientStockError is returned when a request takes more than is in stock.
 type InsufficientStockError struct {
 	SKU       string
