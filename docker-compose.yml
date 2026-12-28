@@ -1,0 +1,33 @@
+name: stockflow
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: stockflow
+      POSTGRES_PASSWORD: stockflow
+      POSTGRES_DB: stockflow
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP: during first-time init Postgres only listens on a unix
+      # socket, so a socket check would report "ready" too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U stockflow -d stockflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: applies pending migrations, seeds an empty database, then exits.
+  migrate:
+    build: ./backend
+    command: ["migrate", "--seed"]
+    environment:
+      DATABASE_URL: postgres://stockflow:stockflow@db:5432/stockflow?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

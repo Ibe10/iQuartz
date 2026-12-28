@@ -1,0 +1,15 @@
+# env & OS
+.env
+.DS_Store
+*.log
+
+# backend
+backend/bin/
+*.test
+*.out
+
+# frontend
+node_modules/
+dist/
+*.tsbuildinfo
+*.local
