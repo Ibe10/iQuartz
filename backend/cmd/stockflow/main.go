@@ -5,18 +5,21 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"slices"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"stockflow/internal/config"
+	"stockflow/internal/httpapi"
 	"stockflow/internal/store"
 )
 
-const usage = "usage: stockflow migrate [--seed]"
+const usage = "usage: stockflow serve | migrate [--seed]"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -40,10 +43,35 @@ func run(ctx context.Context, args []string) error {
 	defer pool.Close()
 
 	switch args[0] {
+	case "serve":
+		return serve(ctx, cfg.Addr, httpapi.New(store.New(pool)))
 	case "migrate":
 		return migrate(ctx, pool, slices.Contains(args[1:], "--seed"))
 	default:
 		return fmt.Errorf("unknown command %q; %s", args[0], usage)
+	}
+}
+
+// serve runs until ctx is cancelled, then lets running requests finish.
+func serve(ctx context.Context, addr string, handler http.Handler) error {
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+	}
+	failed := make(chan error, 1)
+	go func() { failed <- srv.ListenAndServe() }()
+	slog.Info("listening", "addr", addr)
+
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdownCtx)
 	}
 }
 
