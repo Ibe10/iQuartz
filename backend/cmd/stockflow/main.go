@@ -41,6 +41,9 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		return fmt.Errorf("cannot reach the database, is `docker compose up -d` running? %w", err)
+	}
 
 	switch args[0] {
 	case "serve":
