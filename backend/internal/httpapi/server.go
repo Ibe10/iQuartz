@@ -30,6 +30,10 @@ func New(st *store.Store) http.Handler {
 	mux.HandleFunc("POST /api/products/{id}/stock", s.adjustStock)
 	mux.HandleFunc("GET /api/products/{id}/movements", s.listMovements)
 	mux.HandleFunc("GET /api/summary", s.summary)
+	mux.HandleFunc("GET /api/orders", s.listOrders)
+	mux.HandleFunc("POST /api/orders", s.createOrder)
+	mux.HandleFunc("GET /api/orders/{id}", s.getOrder)
+	mux.HandleFunc("POST /api/orders/{id}/cancel", s.cancelOrder)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, &domain.NotFoundError{Resource: "endpoint"})
 	})

@@ -6,11 +6,15 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"regexp"
 
 	"stockflow/internal/domain"
 )
 
 const maxBodyBytes = 1 << 20
+
+// jsonIndex rewrites the decoder's "items.0.qty" to our "items[0].qty".
+var jsonIndex = regexp.MustCompile(`\.(\d+)`)
 
 // errorBody is the single error shape of the API: {"error": {...}}.
 type errorBody struct {
@@ -70,7 +74,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	if err := dec.Decode(dst); err != nil {
 		var wrongType *json.UnmarshalTypeError
 		if errors.As(err, &wrongType) && wrongType.Field != "" {
-			return domain.Invalid(wrongType.Field, "must be "+typeName(wrongType.Type.String()))
+			return domain.Invalid(jsonIndex.ReplaceAllString(wrongType.Field, "[$1]"), "must be "+typeName(wrongType.Type.String()))
 		}
 		return domain.Invalid("body", "must be a valid JSON object")
 	}
