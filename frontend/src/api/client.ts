@@ -1,6 +1,7 @@
 // The only module that calls fetch, builds URLs and parses error responses.
 import type {
   ApiErrorBody,
+  DailySales,
   FieldError,
   Movement,
   Order,
@@ -117,6 +118,8 @@ export const api = {
   listMovements: (id: number, signal?: AbortSignal) =>
     request<{ data: Movement[] }>(`/products/${id}/movements`, { signal }),
   getSummary: (signal?: AbortSignal) => request<Summary>('/summary', { signal }),
+  /** The server decides which day "today" is. */
+  getTodaySales: (signal?: AbortSignal) => request<DailySales>('/reports/daily-sales', { signal }),
 
   listOrders: (page: number, limit: number, signal?: AbortSignal) =>
     request<Page<OrderSummary>>(`/orders?page=${page}&limit=${limit}`, { signal }),

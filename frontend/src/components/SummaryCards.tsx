@@ -1,28 +1,38 @@
-import { useSummary } from '../hooks/queries.ts'
+import { useSummary, useTodaySales } from '../hooks/queries.ts'
 import { formatNumber, formatRupiah } from '../lib/format.ts'
 
 export function SummaryCards() {
-  const { data, error, isPending, refetch } = useSummary()
+  const summary = useSummary()
+  const sales = useTodaySales()
+  const stock = summary.data
+  const today = sales.data
   const cards = [
-    { label: 'Total products', value: data && formatNumber(data.total_products) },
-    { label: 'Active products', value: data && formatNumber(data.active_products) },
-    { label: 'Total stock value', value: data && formatRupiah(data.total_stock_value) },
-    { label: 'Low stock (≤ 10)', value: data && formatNumber(data.low_stock_count) },
+    { label: 'Total products', query: summary, value: stock && formatNumber(stock.total_products) },
+    { label: 'Active products', query: summary, value: stock && formatNumber(stock.active_products) },
+    { label: 'Total stock value', query: summary, value: stock && formatRupiah(stock.total_stock_value) },
+    { label: 'Low stock (≤ 10)', query: summary, value: stock && formatNumber(stock.low_stock_count) },
+    {
+      label: today ? `Sales today (${today.order_count} ${today.order_count === 1 ? 'order' : 'orders'})` : 'Sales today',
+      query: sales,
+      value: today && formatRupiah(today.total_sales),
+    },
   ]
+  const failed = [summary, sales].filter((query) => query.isError)
+
   return (
-    <section aria-label="Summary" aria-busy={isPending}>
+    <section aria-label="Summary" aria-busy={summary.isPending || sales.isPending}>
       <dl className="cards">
-        {cards.map(({ label, value }) => (
-          <div key={label}>
+        {cards.map(({ label, query, value }, index) => (
+          <div key={index}>
             <dt>{label}</dt>
-            <dd>{value ?? (isPending ? <span className="skeleton" /> : '–')}</dd>
+            <dd>{value ?? (query.isPending ? <span className="skeleton" /> : '–')}</dd>
           </div>
         ))}
       </dl>
-      {error && (
+      {failed.length > 0 && (
         <p className="muted">
-          The summary could not be {data ? 'refreshed' : 'loaded'}.{' '}
-          <button type="button" className="link" onClick={() => void refetch()}>
+          Some figures could not be loaded or may be out of date.{' '}
+          <button type="button" className="link" onClick={() => failed.forEach((query) => void query.refetch())}>
             Reload summary
           </button>
         </p>

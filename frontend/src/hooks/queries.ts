@@ -21,6 +21,10 @@ export function useSummary() {
   return useQuery({ queryKey: ['summary'], queryFn: ({ signal }) => api.getSummary(signal) })
 }
 
+export function useTodaySales() {
+  return useQuery({ queryKey: ['today-sales'], queryFn: ({ signal }) => api.getTodaySales(signal) })
+}
+
 export function useOrders(page: number, limit: number) {
   return useQuery({
     queryKey: ['orders', page, limit],

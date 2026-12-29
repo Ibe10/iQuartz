@@ -61,6 +61,14 @@ export interface Summary {
   low_stock_count: number
 }
 
+/** One day of sales in Jakarta time, without cancelled orders. */
+export interface DailySales {
+  date: string
+  order_count: number
+  items_sold: number
+  total_sales: number
+}
+
 export type OrderStatus = 'CREATED' | 'CANCELLED'
 
 export interface OrderSummary {

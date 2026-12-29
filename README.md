@@ -84,6 +84,9 @@ curl -i -X POST $API/orders/4/cancel    # 409 ORDER_ALREADY_CANCELLED
 curl -i -X POST $API/orders -d '{"customer":"Toko Maju","items":[{"sku":"GLA-GLK-01","qty":2},{"sku":"TSU-PSO-250","qty":999}]}'   # 409, names the SKU
 curl -i -X POST $API/orders -d '{"customer":"","items":[{"sku":"NOPE","qty":0}]}'   # 400, all invalid fields at once
 
+# Report: one day in Jakarta time, today when date is left out
+curl "$API/reports/daily-sales?date=2026-12-29"
+
 # Retry safely: run this twice, you get the same order both times
 curl -i -X POST $API/orders -H 'Idempotency-Key: demo-1' -d '{"customer":"Toko Maju","items":[{"sku":"SBN-LFB-450","qty":1}]}'
 ```
@@ -131,6 +134,7 @@ Every error has the same shape. `fields` comes with a 400; `sku` and `available`
 - Inactive products cannot be ordered (400). Their stock can still be adjusted.
 - `POST /api/products` accepts an optional opening `stock`, recorded as a movement. `PUT` ignores `stock`: it only changes through movements.
 - A SKU cannot be changed once an order refers to it (409 `SKU_IN_USE`).
+- `GET /api/reports/daily-sales` counts orders by creation date in Asia/Jakarta time and leaves out cancelled orders, so cancelling an order also lowers the figures of the day it was created.
 - "Total stock value" and "Low stock" include inactive products, because those goods are still in the warehouse.
 
 ### Frontend
