@@ -1,5 +1,8 @@
 name: stockflow
 
+# Images are built on the first `docker compose up`. After a code change, use
+# `docker compose up --build`.
+
 services:
   db:
     image: postgres:17-alpine
@@ -22,11 +25,36 @@ services:
   # One-shot: applies pending migrations, seeds an empty database, then exits.
   migrate:
     build: ./backend
+    image: stockflow-backend
     command: ["migrate", "--seed"]
     environment:
       DATABASE_URL: postgres://stockflow:stockflow@db:5432/stockflow?sslmode=disable
     depends_on:
       db:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    image: stockflow-backend
+    environment:
+      DATABASE_URL: postgres://stockflow:stockflow@db:5432/stockflow?sslmode=disable
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      backend:
         condition: service_healthy
 
 volumes:

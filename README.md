@@ -7,11 +7,25 @@ A small inventory and sales module: manage products, adjust stock, and record sa
 
 ## Run it
 
-You need Docker, Go 1.27+ and Node 22.12+.
+With Docker as the only requirement:
+
+```bash
+docker compose up
+```
+
+Open **http://localhost:3000** once the `frontend` container has started. This runs PostgreSQL, applies migrations and seed data, then starts the API (http://localhost:8081) and the UI.
+
+The seed contains 16 products (some low, sold out or inactive) and 3 orders, one of them cancelled. To start again with fresh data, run `docker compose down -v` first. After changing code, use `docker compose up --build`.
+
+**Port already in use?** Copy `.env.example` to `.env` and change the port there.
+
+### Development
+
+For hot reload, run only the database in Docker. You need Go 1.27+ and Node 22.12+.
 
 ```bash
 # 1. PostgreSQL, with migrations and seed data applied
-docker compose up -d
+docker compose up -d migrate
 
 # 2. API on http://localhost:8081
 cd backend && go run ./cmd/stockflow serve
@@ -20,21 +34,14 @@ cd backend && go run ./cmd/stockflow serve
 cd frontend && npm install && npm run dev
 ```
 
-Open http://localhost:5173. The seed contains 16 products (some low, sold out or inactive) and 3 orders, one of them cancelled.
+If the full stack is still running, stop its API first: `docker compose stop backend frontend`.
 
-To start again with fresh data: `docker compose down -v && docker compose up -d`.
-
-**A port is already in use?**
-
-| Port | Change it with |
-|---|---|
-| 5432 | `DB_PORT=5433 docker compose up -d`, then start the API with `DATABASE_URL="postgres://stockflow:stockflow@localhost:5433/stockflow?sslmode=disable"` |
-| 8081 | Start the API with `ADDR=:9000` and the UI with `API_URL=http://localhost:9000` |
+With other ports, start the API with `ADDR` and `DATABASE_URL`, and the UI with `API_URL`, for example `API_URL=http://localhost:9000 npm run dev`.
 
 ## Test it
 
 ```bash
-cd backend && go test -race ./...               # needs the database from step 1
+cd backend && go test -race ./...               # needs `docker compose up -d migrate`
 cd frontend && npm test && npm run lint && npm run build
 ```
 
@@ -129,7 +136,7 @@ Every error has the same shape. `fields` comes with a 400; `sku` and `available`
 ### Frontend
 
 - `src/api/client.ts` is the only module that calls `fetch`, builds URLs and parses errors. It also turns a non-JSON reply from a proxy into a normal error, so an API outage always reaches the UI with a retry button.
-- The dev server **proxies** `/api` to the backend, so no CORS setup is needed.
+- `/api` is **proxied** to the backend, by Vite in development and by nginx in Docker. The browser sees one origin, so no CORS setup is needed.
 - The UI does not block an overdraw itself. Its stock number may be outdated, so it lets the server decide and shows the answer next to the field that caused it.
 - The order form sends an idempotency key. Submitting it again unchanged, for example after a lost connection, reuses the key; any edit creates a new one.
 - Every mutation refetches server data, also after a failure: a 409 means the screen was out of date.
