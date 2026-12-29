@@ -154,4 +154,4 @@ Every error has the same shape. `fields` comes with a 400; `sku` and `available`
 
 ## Time spent
 
-**TODO: fill in the real number of hours before submitting.**
+About 2.5 hours, in two sessions on 29 December.
